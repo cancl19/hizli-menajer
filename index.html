@@ -1,0 +1,504 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Basit Futbol Menajer Sim</title>
+  <style>
+    :root{ --bg:#0f1115;--panel:#151923;--panel-2:#1b2130;--text:#e6eaf2;--muted:#a7b0c0;--acc:#6ea8fe;--ok:#38d39f;--bad:#ff6b6b;--warn:#f7b267; }
+    *{box-sizing:border-box}
+    body{margin:0;background:linear-gradient(180deg,#0e1014,#0f141c);color:var(--text);font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,Ubuntu,"Helvetica Neue",Arial,sans-serif;}
+    header{padding:16px 20px;border-bottom:1px solid #222835;background:rgba(0,0,0,.3);position:sticky;top:0;backdrop-filter:blur(6px)}
+    header h1{margin:0;font-weight:700;font-size:20px;letter-spacing:.3px}
+    .container{max-width:1100px;margin:0 auto;padding:20px;}
+    .grid{display:grid;gap:16px}
+    .cols-2{grid-template-columns:1.3fr .7fr}
+    .panel{background:var(--panel);border:1px solid #22293a;border-radius:14px;box-shadow:0 10px 30px rgba(0,0,0,.25);}
+    .panel h2{margin:0;padding:14px 16px;border-bottom:1px solid #232a3b;background:var(--panel-2);font-size:14px;letter-spacing:.4px;color:#c9d4ea}
+    .panel .content{padding:14px 16px}
+    select,button{background:var(--panel-2);border:1px solid #2a344a;color:var(--text);padding:10px 12px;border-radius:10px;font-size:14px}
+    button{cursor:pointer;transition:.15s transform ease,.15s background ease}
+    button:hover{transform:translateY(-1px)}
+    button.primary{background:linear-gradient(180deg,#2a62ff,#234de0);border-color:#2043c7}
+    button.ghost{background:transparent;border-color:#2a344a}
+    .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+    .row + .row{margin-top:10px}
+    .stack{display:flex;flex-direction:column;gap:10px}
+    .center{display:flex;justify-content:center;align-items:center}
+    .hidden{display:none}
+    table{width:100%;border-collapse:collapse}
+    th,td{padding:8px 6px;border-bottom:1px dashed #26314a;font-size:13px;text-align:left}
+    th{color:#b6c3dc;font-weight:600}
+    tr:hover td{background:#121725}
+    .badge{display:inline-block;padding:2px 8px;border-radius:999px;font-size:12px;border:1px solid #2a344a;background:#101520;color:#c6d1ea}
+    .muted{color:var(--muted)}
+    .good{color:var(--ok)}
+    .bad{color:var(--bad)}
+    .warn{color:var(--warn)}
+    .score{font-weight:700}
+    .two-col{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+    .match-card{padding:10px;border:1px solid #2a344a;border-radius:12px;background:rgba(20,26,38,.7)}
+    .list{display:flex;flex-direction:column;gap:8px}
+    .footer{padding:14px 16px;color:#8b94a9;font-size:12px;text-align:center}
+
+    /* Mobile tweaks */
+    .table-scroll{overflow:auto;-webkit-overflow-scrolling:touch}
+    .table-scroll table{min-width:560px}
+    @media (max-width: 860px){.cols-2{grid-template-columns:1fr}}
+    @media (max-width: 600px){
+      header h1{font-size:18px}
+      .container{padding:14px}
+      .row{gap:8px}
+      button,select{width:100%}
+      .two-col{grid-template-columns:1fr}
+      .match-card{padding:12px}
+    }
+    @media (hover:none){
+      button{padding:14px 16px}
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Basit Futbol Menajer Sim · 18 Takım · 34 Hafta</h1>
+  </header>
+  <div class="container">
+
+    <!-- ANA MENÜ -->
+    <section id="menu" class="panel">
+      <h2>ANA MENÜ</h2>
+      <div class="content">
+        <div class="stack">
+          <div class="row">
+            <label for="teamSelect" class="muted">Takım seç</label>
+            <select id="teamSelect"></select>
+          </div>
+          <div class="row">
+            <button id="startBtn" class="primary">Başlat</button>
+          </div>
+          <div class="muted">İpucu: Maç ekranında "Defansif / Dengeli / Atak" seçimine göre istatistiki ağırlıklar değişir.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- GAMEPLAY İLK UI -->
+    <section id="hub" class="grid cols-2 hidden">
+      <div class="panel">
+        <h2>SONRAKİ MAÇ</h2>
+        <div class="content">
+          <div id="nextMatchInfo" class="stack"></div>
+          <div class="row">
+            <button id="playNextBtn" class="primary">Sonraki Maça</button>
+            <button id="showFormBtn" class="ghost">Form</button>
+            <button id="showFixtureBtn" class="ghost">Fikstür</button>
+          </div>
+        </div>
+      </div>
+      <div class="panel">
+        <h2>PUAN DURUMU</h2>
+        <div class="content">
+          <div id="tableWrap"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- FİKSTÜR & FORM MODALLARI -->
+    <section id="fixturePanel" class="panel hidden">
+      <h2>FİKSTÜR (Sonraki 5)</h2>
+      <div class="content">
+        <div id="fixtureList" class="list"></div>
+        <div class="row"><button id="closeFixture" class="ghost">Kapat</button></div>
+      </div>
+    </section>
+
+    <section id="formPanel" class="panel hidden">
+      <h2>FORM (Son 3 Maç)</h2>
+      <div class="content">
+        <div id="formList" class="list"></div>
+        <div class="row"><button id="closeForm" class="ghost">Kapat</button></div>
+      </div>
+    </section>
+
+    <!-- MAÇ UI -->
+    <section id="match" class="panel hidden">
+      <h2>MAÇ HAFTASI</h2>
+      <div class="content stack">
+        <div class="two-col">
+          <div class="stack">
+            <div class="row">
+              <span class="muted">Taktik:</span>
+              <button class="tacticBtn" data-t="def">Defansif</button>
+              <button class="tacticBtn" data-t="bal">Dengeli</button>
+              <button class="tacticBtn" data-t="att">Atak</button>
+            </div>
+            <div id="yourMatchCard" class="match-card"></div>
+          </div>
+          <div>
+            <div class="badge">O hafta oynanan diğer maçlar</div>
+            <div id="otherResults" class="list" style="margin-top:10px"></div>
+          </div>
+        </div>
+        <div class="row">
+          <button id="continueBtn" class="primary">Devam et</button>
+          <span id="eventHint" class="muted"></span>
+        </div>
+      </div>
+    </section>
+
+    <!-- EVENT UI -->
+    <section id="event" class="panel hidden">
+      <h2>EVENT</h2>
+      <div class="content stack">
+        <div id="eventText"></div>
+        <div class="row" id="eventBtns"></div>
+      </div>
+    </section>
+
+    <div class="footer">Sezon 34 hafta. Puan eşitliğinde averaj (GF-GA) üstünlüğü şampiyon yapar.</div>
+  </div>
+
+<script>
+(() => {
+  // ---------- DATA ----------
+  const baseTeams = [
+    ["Galatasaray",1.21],["Fenerbahçe",1.19],["Beşiktaş",1.14],["Trabzonspor",1.13],
+    ["Başakşehir",1.13],["Göztepe",1.13],["Samsunspor",1.13],["Gaziantep FK",1.0],
+    ["Kayserispor",1.0],["Karagümrük",1.0],["Konyaspor",1.0],["Gençlerbirliği",1.0],
+    ["Kocaelispor",1.0],["Alanyaspor",1.05],["Antalyaspor",1.05],["Rizespor",1.05],
+    ["Kasımpaşa",1.0],["Eyüpspor",1.05]
+  ];
+
+  // Event her ÇİFT hafta: 2,4,6,...,34
+  const isEventWeek = (w) => w >= 2 && w % 2 === 0;
+
+  // Türkiye gündemi esintili, komik/acımasız eventler (etki büyüklükleri gizli)
+  const eventsByWeek = {
+    2:  { text:"Rakip takım Twitter'dan 4 sayfa Word dosyası paylaşarak size salladı.",
+          passive:{label:"Cevap verme", effect:s=>s},
+          active:{label:"Alıntıla: 'Hadi oradan'", effect:s=>Math.min(1.4, s+0.03)} },
+    4:  { text:"Hükümet rakip kulüp başkanını sahte diploma nedeniyle tutukladı.",
+          passive:{label:"Görmezden gel", effect:s=>s},
+          active:{label:"Basına demeç ver", effect:s=>Math.min(1.4, s+0.04)} },
+    6:  { text:"Tesisin yakınlarında şiddetli bir deprem oldu, oyuncular tedirgin.",
+          passive:{label:"Psikolog getir", effect:s=>Math.min(1.4, s+0.02)},
+          active:{label:"İdmanlara aynen devam", effect:s=>Math.max(0.7, s-0.03)} },
+    8:  { text:"Taraftar deplasman konvoyunda otobüs bozuldu, yayın açıp sana sitem etti.",
+          passive:{label:"Otobüs gönder", effect:s=>s},
+          active:{label:"Kendi hallerine bırak", effect:s=>Math.max(0.7, s-0.02)} },
+    10: { text:"Rakip kaleci gece kulübünde sabaha kadar eğlendi, story'ler ifşa oldu.",
+          passive:{label:"Yorum yapma", effect:s=>s},
+          active:{label:"Hikâyeleri yay", effect:s=>Math.min(1.4, s+0.03)} },
+    12: { text:"Federasyon maçını pazar 21.45'e sabitledi; trafik ve uykusuzluk alarmı.",
+          passive:{label:"Kabullen", effect:s=>s},
+          active:{label:"Tepki göster", effect:s=>Math.max(0.7, s-0.02)} },
+    14: { text:"Rakip stadına halay çekerek giden taraftar videosu viral oldu.",
+          passive:{label:"Like at", effect:s=>s},
+          active:{label:"Cevap videosu çek", effect:s=>Math.min(1.4, s+0.02)} },
+    16: { text:"Antrenmanda hoca ile bir oyuncu ağız dalaşına girdi.",
+          passive:{label:"Araya gir", effect:s=>s},
+          active:{label:"Umursama", effect:s=>Math.max(0.7, s-0.03)} },
+    18: { text:"Rakip teknik direktör hakeme küfredip 4 maç ceza aldı.",
+          passive:{label:"Yorum yapma", effect:s=>s},
+          active:{label:"Ateşi körükle", effect:s=>Math.min(1.4, s+0.03)} },
+    20: { text:"Derbi öncesi belediye tüm yolları kazdı; ulaşım kaos.",
+          passive:{label:"Alternatif rota bul", effect:s=>s},
+          active:{label:"Rakip geç kalsın yeter", effect:s=>Math.min(1.4, s+0.02)} },
+    22: { text:"TFF yabancı sınırını sezon ortasında değiştirdi; planlar şaştı.",
+          passive:{label:"Uyum sağla", effect:s=>s},
+          active:{label:"Basın toplantısı yap", effect:s=>Math.max(0.7, s-0.03)} },
+    24: { text:"VAR odasında kablo koptu, kararlar gecikiyor.",
+          passive:{label:"Sakin ol", effect:s=>s},
+          active:{label:"Tepki göster", effect:s=>Math.max(0.7, s-0.02)} },
+    26: { text:"Yemekhanede lahmacun günü: takımın yüzü gülüyor.",
+          passive:{label:"Normal menü", effect:s=>s},
+          active:{label:"Ekstra ayran ısmarla", effect:s=>Math.min(1.4, s+0.02)} },
+    28: { text:"Rakip stadın çatısı çöktü (küçük hasar, maç iptal değil).",
+          passive:{label:"Geçmiş olsun de", effect:s=>s},
+          active:{label:"İnce mizah yap", effect:s=>Math.max(0.7, s-0.02)} },
+    30: { text:"Yayıncı kuruluş saha sesini yanlış mikrofondan verdi; komedi oldu.",
+          passive:{label:"Es geç", effect:s=>s},
+          active:{label:"Klip derle paylaş", effect:s=>Math.min(1.4, s+0.02)} },
+    32: { text:"Rakip takım otobüsüne yumurta atıldı; gerginlik yükseldi.",
+          passive:{label:"Kınama mesajı", effect:s=>s},
+          active:{label:"Sessiz kal", effect:s=>Math.max(0.7, s-0.02)} },
+    34: { text:"Sezon finali belgeselin yayınlandı; hype tavan.",
+          passive:{label:"Kendin izle", effect:s=>s},
+          active:{label:"Takıma toplu izlet", effect:s=>Math.min(1.4, s+0.04)} }
+  };
+
+  // ---------- STATE ----------
+  let state;
+  const newState = () => ({
+    teams: baseTeams.map(([name,str])=>({name, base:str, mod:0})),
+    me: null,
+    week: 1,
+    fixtures: [],
+    results: {},
+    table: {}, // teamIndex -> {pts, gf, ga, mp}
+    formLog: {},
+  });
+
+  // ---------- UTILS ----------
+  const el = sel => document.querySelector(sel);
+  const fmtGD = (gf,ga)=> (gf-ga>=0?"+":"") + (gf-ga);
+
+  function poisson(lambda){ const L=Math.exp(-lambda); let k=0,p=1; do{ k++; p*=Math.random(); }while(p>L); return k-1; }
+  function expectedGoals(strA, strB, homeAdv=1){ const base=1.35; const ratio=Math.max(0.6,Math.min(1.7,strA/strB)); return base*ratio*homeAdv; }
+  function teamStrength(idx){ const t=state.teams[idx]; return Math.max(0.7, Math.min(1.5, t.base + t.mod)); }
+
+  function ensureTable(){
+    for(let i=0;i<state.teams.length;i++){
+      if(!state.table[i]) state.table[i]={pts:0,gf:0,ga:0,mp:0};
+      if(!state.formLog[i]) state.formLog[i]=[];
+    }
+  }
+
+  function resetUI(){
+    el('#menu').classList.add('hidden');
+    el('#hub').classList.add('hidden');
+    el('#match').classList.add('hidden');
+    el('#event').classList.add('hidden');
+    el('#fixturePanel').classList.add('hidden');
+    el('#formPanel').classList.add('hidden');
+  }
+
+  function renderTable(){
+    ensureTable();
+    const rows = Object.keys(state.table).map(i=>({
+      idx:+i,
+      name: state.teams[i].name,
+      pts: state.table[i].pts,
+      gf: state.table[i].gf,
+      ga: state.table[i].ga,
+      mp: state.table[i].mp,
+      gd: state.table[i].gf - state.table[i].ga
+    })).sort((a,b)=> b.pts - a.pts || b.gd - a.gd || b.gf - a.gf || a.name.localeCompare(b.name));
+
+    const meName = state.teams[state.me].name;
+    let html = '<table><thead><tr><th>#</th><th>Takım</th><th>O</th><th>P</th><th>G</th><th>Y</th><th>Av</th></tr></thead><tbody>';
+    rows.forEach((r,ix)=>{
+      const isBottom3 = ix >= rows.length - 3;
+      const meBold = r.name===meName ? 'font-weight:700;' : '';
+      const color = isBottom3 ? 'color: var(--bad);' : '';
+      html += `<tr style="${meBold}${color}"><td>${ix+1}</td><td>${r.name}</td><td>${r.mp}</td><td>${r.pts}</td><td>${r.gf}</td><td>${r.ga}</td><td>${fmtGD(r.gf,r.ga)}</td></tr>`;
+    });
+    html += '</tbody></table>';
+    document.querySelector('#tableWrap').innerHTML = '<div class="table-scroll">'+html+'</div>';
+  }
+
+  function renderNextMatch(){
+    if(state.week>34){
+      const rows = Object.keys(state.table).map(i=>({ idx:+i, name: state.teams[i].name, ...state.table[i], gd: state.table[i].gf - state.table[i].ga }))
+        .sort((a,b)=> b.pts - a.pts || b.gd - a.gd || b.gf - a.gf || a.name.localeCompare(b.name));
+      const champ = rows[0];
+      const meTeam = state.teams[state.me].name;
+      document.querySelector('#nextMatchInfo').innerHTML = `
+        <div class="stack">
+          <div class="badge">Sezon bitti</div>
+          <div>Şampiyon: <strong>${champ.name}</strong> (${champ.pts} puan, averaj ${champ.gd>=0?'+':''}${champ.gd})</div>
+          <div>Sen: <strong>${meTeam}</strong>. Tekrar başlatmak için sayfayı yenile.</div>
+        </div>`;
+      return;
+    }
+
+    const round = state.fixtures[state.week-1];
+    const pair = round.find(([h,a])=> h===state.me || a===state.me);
+    const home = pair[0]===state.me;
+    const oppIdx = home ? pair[1] : pair[0];
+    const opp = state.teams[oppIdx].name;
+
+    document.querySelector('#nextMatchInfo').innerHTML = `
+      <div class="match-card">
+        <div class="row"><span class="badge">${home?"İç Saha":"Deplasman"}</span><span class="muted">Hafta ${state.week}/34</span></div>
+        <div class="row" style="justify-content:space-between">
+          <div><strong>${state.teams[state.me].name}</strong></div>
+          <div class="muted">vs</div>
+          <div><strong>${opp}</strong></div>
+        </div>
+      </div>`;
+    document.querySelector('#eventHint').textContent = isEventWeek(state.week)?"Bu hafta maçtan sonra bir event var.":"";
+  }
+
+  function renderFixturePreview(){
+    const arr = [];
+    for(let w=state.week; w<Math.min(35, state.week+5); w++){
+      const round = state.fixtures[w-1];
+      const pair = round.find(([h,a])=> h===state.me || a===state.me);
+      const home = pair[0]===state.me; const oppIdx = home?pair[1]:pair[0];
+      arr.push({w,home,opp: state.teams[oppIdx].name});
+    }
+    document.querySelector('#fixtureList').innerHTML = arr.map(x=>
+      `<div class="row match-card"><div class="badge">H${x.w}</div><div>${x.home?"İç Saha":"Deplasman"}</div><div style=\"margin-left:auto\"><strong>${x.opp}</strong></div></div>`
+    ).join('');
+  }
+
+  function renderForm(){
+    const f = state.formLog[state.me]||[];
+    const last = f.slice(-3).reverse();
+    if(last.length===0){ document.querySelector('#formList').innerHTML = '<div class="muted">Henüz maç yok</div>'; return; }
+    document.querySelector('#formList').innerHTML = last.map(s=>`<div class="match-card">${s}</div>`).join('');
+  }
+
+  // ---------- FIXTURE GENERATOR (circle method) ----------
+  function generateFixtures(n){
+    const teams = [...Array(n).keys()];
+    const pivot = teams[0];
+    let others = teams.slice(1);
+    const weeks = [];
+    for(let r=0;r<n-1;r++){
+      const pairings = [];
+      const l = [pivot, ...others];
+      for(let i=0;i<n/2;i++){
+        const a = l[i];
+        const b = l[n-1-i];
+        const home = (r%2===0) ? a : b;
+        const away = (r%2===0) ? b : a;
+        pairings.push([home,away]);
+      }
+      weeks.push(pairings);
+      others = [others[others.length-1], ...others.slice(0, others.length-1)];
+    }
+    const second = weeks.map(r=> r.map(([h,a])=>[a,h]));
+    return [...weeks, ...second];
+  }
+
+  // ---------- MATCH SIM ----------
+  function playWeek(userTactic){
+    const round = state.fixtures[state.week-1];
+    const resultsOfWeek = [];
+
+    round.forEach(([h,a])=>{
+      let homeAdv = 1.10;
+      let sH = teamStrength(h), sA = teamStrength(a);
+      if(h===state.me || a===state.me){
+        const tac = userTactic; let off=1, def=1;
+        if(tac==='def'){ off=0.92; def=1.08; }
+        if(tac==='bal'){ off=1.00; def=1.00; }
+        if(tac==='att'){ off=1.08; def=0.92; }
+        if(h===state.me){ sH = Math.max(0.6, sH*off); sA = Math.max(0.6, sA*def); }
+        if(a===state.me){ sA = Math.max(0.6, sA*off); sH = Math.max(0.6, sH*def); }
+      }
+
+      const xgH = expectedGoals(sH, sA, homeAdv);
+      const xgA = expectedGoals(sA, sH, 1.0);
+      const goalsH = Math.min(7, poisson(xgH));
+      const goalsA = Math.min(7, poisson(xgA));
+
+      resultsOfWeek.push({h,a,gh:goalsH,ga:goalsA});
+
+      ensureTable();
+      state.table[h].gf += goalsH; state.table[h].ga += goalsA; state.table[h].mp += 1;
+      state.table[a].gf += goalsA; state.table[a].ga += goalsH; state.table[a].mp += 1;
+      if(goalsH>goalsA){ state.table[h].pts += 3; pushForm(h,`${teamName(h)} ${goalsH}-${goalsA} ${teamName(a)} · G`); pushForm(a,`${teamName(a)} ${goalsA}-${goalsH} ${teamName(h)} · M`); }
+      else if(goalsA>goalsH){ state.table[a].pts += 3; pushForm(a,`${teamName(a)} ${goalsA}-${goalsH} ${teamName(h)} · G`); pushForm(h,`${teamName(h)} ${goalsH}-${goalsA} ${teamName(a)} · M`); }
+      else { state.table[h].pts += 1; state.table[a].pts += 1; pushForm(h,`${teamName(h)} ${goalsH}-${goalsA} ${teamName(a)} · B`); pushForm(a,`${teamName(a)} ${goalsA}-${goalsH} ${teamName(h)} · B`); }
+    });
+
+    resultsOfWeek.forEach((r,i)=>{ state.results[`${state.week}-${i}`]=r; });
+
+    const myPair = resultsOfWeek.find(r=> r.h===state.me || r.a===state.me);
+    document.querySelector('#yourMatchCard').innerHTML = `
+      <div class="badge">Hafta ${state.week}</div>
+      <div class="row" style="justify-content:space-between;margin-top:6px">
+        <div><strong>${teamName(myPair.h)}</strong></div>
+        <div class="score">${myPair.gh} - ${myPair.ga}</div>
+        <div><strong>${teamName(myPair.a)}</strong></div>
+      </div>`;
+
+    const list = resultsOfWeek.filter(r=> !(r.h===state.me || r.a===state.me));
+    document.querySelector('#otherResults').innerHTML = list.map(r=>
+      `<div class="match-card row" style="justify-content:space-between">
+        <div>${teamName(r.h)}</div><div class="score">${r.gh}-${r.ga}</div><div>${teamName(r.a)}</div>
+      </div>`
+    ).join('');
+
+    state.week++;
+    renderTable();
+  }
+
+  function teamName(i){ return state.teams[i].name; }
+  function pushForm(idx, text){
+    state.formLog[idx] = state.formLog[idx] || [];
+    state.formLog[idx].push(text);
+    if(state.formLog[idx].length>20) state.formLog[idx].shift();
+  }
+
+  // ---------- EVENT HANDLING ----------
+  function maybeEvent(){
+    const playedWeek = state.week - 1; // oynanan hafta
+    if(isEventWeek(playedWeek)){
+      const ev = eventsByWeek[playedWeek];
+      if(ev){ showEvent(ev); return true; }
+    }
+    return false;
+  }
+
+  function showEvent(ev){
+    resetUI();
+    document.querySelector('#event').classList.remove('hidden');
+    document.querySelector('#eventText').innerHTML = `<div class="stack"><div>${ev.text}</div></div>`;
+    const btns = document.querySelector('#eventBtns');
+    btns.innerHTML = '';
+    const mk = (label, fn) => {
+      const b = document.createElement('button');
+      b.textContent = label; // etki büyüklüğü gizli
+      b.className = 'primary';
+      b.onclick = () => {
+        const t = state.teams[state.me];
+        t.mod = fn(t.base + t.mod) - t.base; // sessiz uygulama
+        resetUI();
+        document.querySelector('#hub').classList.remove('hidden');
+        renderNextMatch();
+      };
+      return b;
+    };
+    btns.appendChild(mk(ev.passive.label, ev.passive.effect));
+    btns.appendChild(mk(ev.active.label, ev.active.effect));
+  }
+
+  // ---------- INIT & FLOW ----------
+  function startGame(){
+    state = newState();
+    const sel = document.querySelector('#teamSelect');
+    sel.innerHTML = baseTeams.map(([n],i)=>`<option value="${i}">${n}</option>`).join('');
+    sel.value = baseTeams.findIndex(([n])=> n==="Galatasaray");
+
+    document.querySelector('#startBtn').onclick = () => {
+      state.me = +document.querySelector('#teamSelect').value;
+      state.fixtures = generateFixtures(baseTeams.length);
+      state.week = 1;
+      state.results = {}; state.table = {}; state.formLog = {};
+      ensureTable();
+      resetUI(); document.querySelector('#hub').classList.remove('hidden');
+      renderNextMatch(); renderTable();
+    };
+
+    document.querySelector('#playNextBtn').onclick = () => {
+      if(state.week>34){ return; }
+      resetUI(); document.querySelector('#match').classList.remove('hidden');
+      document.querySelector('#yourMatchCard').innerHTML=''; document.querySelector('#otherResults').innerHTML='';
+    };
+
+    document.querySelectorAll('.tacticBtn').forEach(b=>{
+      b.onclick = ()=>{ const t=b.dataset.t; playWeek(t); };
+    });
+
+    document.querySelector('#continueBtn').onclick = () => {
+      if(maybeEvent()) return;
+      resetUI(); document.querySelector('#hub').classList.remove('hidden');
+      renderNextMatch();
+    };
+
+    document.querySelector('#showFixtureBtn').onclick = ()=>{ renderFixturePreview(); document.querySelector('#fixturePanel').classList.remove('hidden'); };
+    document.querySelector('#closeFixture').onclick = ()=>{ document.querySelector('#fixturePanel').classList.add('hidden'); };
+
+    document.querySelector('#showFormBtn').onclick = ()=>{ renderForm(); document.querySelector('#formPanel').classList.remove('hidden'); };
+    document.querySelector('#closeForm').onclick = ()=>{ document.querySelector('#formPanel').classList.add('hidden'); };
+  }
+
+  // boot
+  startGame();
+})();
+</script>
+</body>
+</html>
